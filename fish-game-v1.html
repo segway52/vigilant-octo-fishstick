@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Catch the Fish!</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: lightblue;
+      font-family: sans-serif;
+    }
+    canvas {
+      display: block;
+      background: #87CEEB;
+    }
+    #score, #level, #timer, #fish-fact {
+      position: absolute;
+      background: white;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    #score { top: 10px; left: 10px; }
+    #level { top: 10px; right: 10px; }
+    #timer { top: 10px; left: 150px; }
+    #fish-fact {
+      bottom: 10px;
+      left: 10px;
+      max-width: 90%;
+    }
+    #musicToggle {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      background: white;
+      cursor: pointer;
+    }
+    #touch-controls {
+      position: absolute;
+      bottom: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 20px;
+    }
+    .btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: white;
+      font-size: 24px;
+      border: 2px solid black;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="score">Score: 0</div>
+  <div id="level">Level: 1</div>
+  <div id="timer">Time: 0s</div>
+  <div id="fish-fact">Catch a fish to learn something cool!</div>
+  <div id="musicToggle">🎵 On</div>
+  <div id="touch-controls">
+    <button class="btn" id="leftBtn">⬅️</button>
+    <button class="btn" id="rightBtn">➡️</button>
+  </div>
+  <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+  <audio id="bgMusic" loop>
+    <source src="https://cdn.pixabay.com/download/audio/2022/03/26/audio_d3c3f4aafa.mp3?filename=happy-kids-110997.mp3" type="audio/mpeg">
+  </audio>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const scoreDisplay = document.getElementById("score");
+    const levelDisplay = document.getElementById("level");
+    const timerDisplay = document.getElementById("timer");
+    const factDisplay = document.getElementById("fish-fact");
+    const musicToggle = document.getElementById("musicToggle");
+    const bgMusic = document.getElementById("bgMusic");
+
+    const leftBtn = document.getElementById("leftBtn");
+    const rightBtn = document.getElementById("rightBtn");
+
+    let score = 0;
+    let frameCount = 0;
+    let level = 1;
+    let seconds = 0;
+    let keys = {};
+    let leftPressed = false;
+    let rightPressed = false;
+
+    const hook = {
+      x: canvas.width / 2 - 10,
+      y: canvas.height - 60,
+      width: 20,
+      height: 60,
+      speed: 5
+    };
+
+    const colors = ["orange", "red", "blue", "green", "purple", "yellow"];
+    const fishFacts = [
+      { name: "Clownfish", fact: "Clownfish live among sea anemones!" },
+      { name: "Blue Tang", fact: "Blue tangs are the fish from Finding Nemo!" },
+      { name: "Goldfish", fact: "Goldfish have a memory span of 5 months!" },
+      { name: "Anglerfish", fact: "Anglerfish have glowing lures!" },
+      { name: "Swordfish", fact: "Swordfish can swim up to 60 mph!" },
+      { name: "Pufferfish", fact: "Pufferfish inflate to scare predators!" },
+    ];
+
+    let fishArray = [randomFish()];
+
+    function randomFish() {
+      const width = 30 + Math.random() * 40;
+      const height = 15 + Math.random() * 20;
+      const fish = fishFacts[Math.floor(Math.random() * fishFacts.length)];
+      return {
+        x: -width,
+        y: Math.random() * (canvas.height - 100),
+        width,
+        height,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        speed: 1 + Math.random() * (level + 1),
+        points: Math.ceil((width * height) / 100),
+        name: fish.name,
+        fact: fish.fact
+      };
+    }
+
+    document.addEventListener("keydown", e => keys[e.key] = true);
+    document.addEventListener("keyup", e => keys[e.key] = false);
+
+    // Touch control
+    leftBtn.addEventListener("touchstart", () => leftPressed = true);
+    leftBtn.addEventListener("touchend", () => leftPressed = false);
+    rightBtn.addEventListener("touchstart", () => rightPressed = true);
+    rightBtn.addEventListener("touchend", () => rightPressed = false);
+
+    function drawHook() {
+      ctx.fillStyle = "black";
+      ctx.fillRect(hook.x, hook.y, hook.width, hook.height);
+      ctx.beginPath();
+      ctx.arc(hook.x + 10, hook.y + hook.height, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawFish(fish) {
+      ctx.fillStyle = fish.color;
+      ctx.beginPath();
+      ctx.ellipse(fish.x, fish.y, fish.width / 2, fish.height / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function moveHook() {
+      if ((keys["ArrowLeft"] || leftPressed) && hook.x > 0) hook.x -= hook.speed;
+      if ((keys["ArrowRight"] || rightPressed) && hook.x < canvas.width - hook.width) hook.x += hook.speed;
+    }
+
+    function moveFish(fish) {
+      fish.x += fish.speed;
+      if (fish.x > canvas.width + fish.width) Object.assign(fish, randomFish());
+    }
+
+    function checkCollision(fish) {
+      return (
+        hook.x < fish.x + fish.width &&
+        hook.x + hook.width > fish.x &&
+        hook.y < fish.y + fish.height &&
+        hook.y + hook.height > fish.y
+      );
+    }
+
+    function gameLoop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      moveHook();
+
+      if (frameCount % 60 === 0) {
+        seconds++;
+        timerDisplay.textContent = `Time: ${seconds}s`;
+
+        if (seconds % 30 === 0) {
+          level++;
+          levelDisplay.textContent = `Level: ${level}`;
+          if (fishArray.length < 30) {
+            for (let i = 0; i < level; i++) fishArray.push(randomFish());
+          }
+        }
+      }
+
+      for (let i = 0; i < fishArray.length; i++) {
+        const fish = fishArray[i];
+        moveFish(fish);
+        drawFish(fish);
+        if (checkCollision(fish)) {
+          score += fish.points;
+          scoreDisplay.textContent = "Score: " + score;
+          factDisplay.textContent = `${fish.name}: ${fish.fact}`;
+          Object.assign(fish, randomFish());
+        }
+      }
+
+      drawHook();
+      frameCount++;
+      requestAnimationFrame(gameLoop);
+    }
+
+    musicToggle.addEventListener("click", () => {
+      if (bgMusic.paused) {
+        bgMusic.play();
+        musicToggle.textContent = "🎵 On";
+      } else {
+        bgMusic.pause();
+        musicToggle.textContent = "🔇 Off";
+      }
+    });
+
+    bgMusic.play();
+    gameLoop();
+  </script>
+</body>
+</html>
